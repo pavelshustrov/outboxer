@@ -8,7 +8,16 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-type Outbox struct {
+type FailedJob struct {
+	ID        int64            `json:"id"`
+	Name      string           `json:"name"`
+	Payload   []byte           `json:"payload"`
+	Reason    string           `json:"reason"`
+	Attempts  int32            `json:"attempts"`
+	FailedAt  pgtype.Timestamp `json:"failed_at"`
+}
+
+type Job struct {
 	ID            int64            `json:"id"`
 	Name          string           `json:"name"`
 	Payload       []byte           `json:"payload"`

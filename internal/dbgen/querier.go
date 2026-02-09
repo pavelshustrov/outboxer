@@ -6,13 +6,16 @@ package dbgen
 
 import (
 	"context"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 type Querier interface {
-	CreateOutboxEvent(ctx context.Context, arg CreateOutboxEventParams) (Outbox, error)
+	CreateFailedJob(ctx context.Context, arg CreateFailedJobParams) error
+	CreateOutboxEvent(ctx context.Context, arg CreateOutboxEventParams) (Job, error)
 	CreateUser(ctx context.Context, username string) (User, error)
 	DeleteJob(ctx context.Context, id int64) error
-	GetNextJob(ctx context.Context) (Outbox, error)
+	GetNextJob(ctx context.Context, reservedUntil pgtype.Timestamp) (Job, error)
 	GetUserByID(ctx context.Context, id int64) (User, error)
 	GetUserByUsername(ctx context.Context, username string) (User, error)
 }

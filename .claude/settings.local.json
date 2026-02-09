@@ -1,7 +1,14 @@
 {
   "permissions": {
     "allow": [
-      "mcp__serena__list_dir"
+      "mcp__serena__list_dir",
+      "Bash(sqlc generate:*)",
+      "Bash(go run:*)",
+      "Bash(go get:*)",
+      "Bash(go build:*)",
+      "Bash(go test:*)",
+      "Bash(ls:*)",
+      "Bash(test:*)"
     ]
   }
 }
