@@ -8,7 +8,9 @@ This is a **boilerplate Go project** demonstrating best practices for microservi
 - Type-safe database interactions using sqlc
 - Testcontainers-based integration testing
 
-**Current State:** Transaction pattern is implemented. Step #1 is to onboard sqlc and complete the user creation + outbox event flow.
+**Current State:** ✅ **Step 1 COMPLETED** - sqlc onboarding done. Transaction pattern implemented. User repository using sqlc. Integration tests created.
+
+**Next:** Step #2 - Complete outbox implementation with event processing.
 
 **Vision:** Show AI agents how to structure Go code, manage database transactions, implement outbox pattern, and write comprehensive tests.
 
@@ -17,20 +19,23 @@ This is a **boilerplate Go project** demonstrating best practices for microservi
 ## Quick Start
 
 ### Prerequisites
-- Go 1.23.0+
-- Docker & Docker Compose
-- sqlc (`go install github.com/sqlc-dev/sqlc/cmd/sqlc@latest`)
+- Go 1.24.0+
+- Docker & Docker Compose (for running integration tests)
+- sqlc v1.30.0+ (`go install github.com/sqlc-dev/sqlc/cmd/sqlc@latest`)
 
 ### Setup
 ```bash
-# Start PostgreSQL
+# Start PostgreSQL (for local development)
 docker-compose up -d
 
-# Generate sqlc code (after sqlc.yaml is configured)
+# Generate sqlc code
 sqlc generate
 
-# Run all tests
+# Run all tests (requires Docker for integration tests)
 go test ./...
+
+# Run tests without Docker (unit tests only)
+go test ./internal/dbgen/...
 
 # Run the server example
 go run cmd/server/main.go
@@ -97,22 +102,38 @@ go mod tidy
 ```
 outboxer/
 ├── cmd/                          # Application entry points
-│   ├── server/                   # Main server application
-│   └── outbox/                   # Outbox worker process
+│   ├── server/main.go            # Main server application (scaffold, uses users repo)
+│   └── outbox/main.go            # Outbox worker process (stub, empty main)
 ├── internal/                     # Private application code
 │   ├── database/                 # Transaction management (context-based)
 │   │   ├── transactor.go         # RunInTx implementation
 │   │   └── context.go            # Tx context helpers
-│   ├── repositories/             # Data access layer (will use sqlc)
+│   ├── repositories/             # Data access layer (uses sqlc)
 │   │   └── users/                # User repository
+│   │       ├── repo.go           # User CRUD operations (sqlc-based) ✅
+│   │       └── repo_test.go      # Integration tests ✅
 │   ├── outbox/                   # Outbox pattern implementation
 │   │   └── postgres/             # PostgreSQL outbox
-│   │       ├── repo.go           # Outbox repository
-│   │       └── jobs/worker.go    # Background worker
+│   │       ├── repo.go           # Outbox repository (stub — not yet wired to dbgen, Step 2)
+│   │       └── jobs/worker.go    # Background worker (scaffold — needs dbgen integration, Step 2)
+│   ├── dbgen/                    # sqlc generated code (DO NOT EDIT — run `sqlc generate`)
+│   │   ├── models.go             # Generated structs (User, Outbox)
+│   │   ├── querier.go            # Generated Querier interface
+│   │   ├── db.go                 # Generated DBTX interface and Queries struct
+│   │   ├── users.sql.go          # Generated user queries
+│   │   └── outbox.sql.go         # Generated outbox queries
 │   ├── logger/                   # Logger context utilities
 │   └── tsuites/                  # Test suites (testcontainers)
-├── migrations/                   # SQL migrations (to be added)
-├── queries/                      # sqlc query files (to be added)
+│       └── db_suite.go           # Database test suite with migrations
+├── migrations/                   # SQL migrations (golang-migrate format)
+│   ├── 000001_create_users.up.sql
+│   ├── 000001_create_users.down.sql
+│   ├── 000002_create_outbox.up.sql
+│   └── 000002_create_outbox.down.sql
+├── queries/                      # sqlc query files
+│   ├── users.sql                 # User queries (3 queries: Create, GetByID, ListUsers)
+│   └── outbox.sql                # Outbox queries (3 queries: CreateEvent, GetNextJob, DeleteJob)
+├── sqlc.yaml                     # sqlc configuration
 ├── docker-compose.yml            # Local development services
 └── go.mod
 ```
@@ -235,31 +256,39 @@ err := transactor.RunInTx(ctx, func(ctx context.Context) error {
 - Automatic rollback on error, commit on success
 
 ### Repository Pattern
-Repositories handle data access:
+Repositories handle data access using sqlc:
 
 ```go
-type Repo struct {
-    // No direct DB dependency - use transaction from context
+type Repo struct{}
+
+func NewRepo() *Repo {
+    return &Repo{}
 }
 
-func (r *Repo) Create(ctx context.Context, username string) (uint64, error) {
-    var id uint64
-    tx := database.TxFromContext(ctx)
-    err := tx.QueryRow(ctx, 
-        `INSERT INTO users(username) VALUES($1) RETURNING id`, 
-        username,
-    ).Scan(&id)
+func (repo *Repo) Create(ctx context.Context, username string) (int64, error) {
+    queries := dbgen.New(database.TxFromContext(ctx))
+    user, err := queries.CreateUser(ctx, username)
     if err != nil {
         return 0, fmt.Errorf("create user error: %w", err)
     }
-    return id, nil
+    return user.ID, nil
+}
+
+func (repo *Repo) GetByID(ctx context.Context, id int64) (*dbgen.User, error) {
+    queries := dbgen.New(database.TxFromContext(ctx))
+    user, err := queries.GetUserByID(ctx, id)
+    if err != nil {
+        return nil, fmt.Errorf("get user by id error: %w", err)
+    }
+    return &user, nil
 }
 ```
 
-**With sqlc (target state):**
-- Use generated methods instead of raw SQL
+**Key Points:**
+- Use sqlc generated methods instead of raw SQL
 - Keep transaction-from-context pattern
-- Pass `tx` to sqlc queries
+- Pass `database.TxFromContext(ctx)` to `dbgen.New()`
+- sqlc uses `int64` for BIGSERIAL (not `uint64`)
 
 ### Outbox Pattern
 For reliable event publishing:
@@ -308,11 +337,13 @@ CREATE TABLE outbox (
     created_at TIMESTAMP NOT NULL DEFAULT NOW()
 );
 
-CREATE INDEX idx_outbox_reserved ON outbox(reserved_until) WHERE reserved_until < NOW();
+CREATE INDEX idx_outbox_fetch ON outbox (reserved_until, id);
 ```
 
+> **Known issue:** The down migration (`000002_create_outbox.down.sql`) drops `idx_outbox_reserved` but the up migration creates `idx_outbox_fetch`. The down migration index name should be updated to match.
+
 ### sqlc Configuration
-Create `sqlc.yaml` in project root:
+`sqlc.yaml` in project root (v1.30.0 configuration):
 ```yaml
 version: "2"
 sql:
@@ -323,11 +354,20 @@ sql:
       go:
         package: "dbgen"
         out: "internal/dbgen"
+        sql_package: "pgx/v5"
         emit_json_tags: true
         emit_prepared_queries: false
         emit_interface: true
         emit_exact_table_names: false
+        emit_empty_slices: true
+        emit_pointers_for_null_types: true
 ```
+
+**Key sqlc v2 options:**
+- `sql_package: "pgx/v5"` - Uses pgx/v5 driver (matches project dependencies)
+- `emit_interface: true` - Generates `Querier` interface for mocking
+- `emit_empty_slices: true` - Returns empty slices instead of nil
+- `emit_pointers_for_null_types: true` - Better null handling with pgx
 
 ### Using sqlc Generated Code
 ```go
@@ -336,6 +376,12 @@ import "outboxer/internal/dbgen"
 queries := dbgen.New(database.TxFromContext(ctx))
 user, err := queries.CreateUser(ctx, username)
 ```
+
+**Generated types:**
+- `dbgen.User` - User model (ID: int64, Username: string, CreatedAt: pgtype.Timestamp)
+- `dbgen.Outbox` - Outbox model
+- `dbgen.Querier` - Interface for all queries
+- `dbgen.Queries` - Struct implementing Querier
 
 ---
 
@@ -378,12 +424,12 @@ func (s *MyRepoSuite) TestCreateUser() {
 
 ## Current Roadmap
 
-**Step 1 (In Progress): Onboard sqlc**
-- [ ] Create `migrations/` directory with schema SQL
-- [ ] Create `queries/` directory with sqlc queries
-- [ ] Configure `sqlc.yaml`
-- [ ] Generate code with `sqlc generate`
-- [ ] Update repositories to use generated code
+**Step 1 (COMPLETED): Onboard sqlc**
+- [x] Create `migrations/` directory with schema SQL
+- [x] Create `queries/` directory with sqlc queries
+- [x] Configure `sqlc.yaml`
+- [x] Generate code with `sqlc generate`
+- [x] Update repositories to use generated code
 
 **Step 2: Complete Outbox Implementation**
 - [ ] Implement user creation flow with outbox event

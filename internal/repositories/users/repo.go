@@ -3,22 +3,40 @@ package users
 import (
 	"context"
 	"fmt"
+
 	"outboxer/internal/database"
+	"outboxer/internal/dbgen"
 )
 
-type Repo struct {
-}
+type Repo struct{}
 
 func NewRepo() *Repo {
 	return &Repo{}
 }
 
-func (repo *Repo) Create(ctx context.Context, username string) (uint64, error) {
-	var id uint64
-	err := database.TxFromContext(ctx).QueryRow(ctx, `insert into "users"("username") values($1) returning id`, username).Scan(&id)
+func (repo *Repo) Create(ctx context.Context, username string) (int64, error) {
+	queries := dbgen.New(database.TxFromContext(ctx))
+	user, err := queries.CreateUser(ctx, username)
 	if err != nil {
 		return 0, fmt.Errorf("create user error: %w", err)
 	}
+	return user.ID, nil
+}
 
-	return id, nil
+func (repo *Repo) GetByID(ctx context.Context, id int64) (*dbgen.User, error) {
+	queries := dbgen.New(database.TxFromContext(ctx))
+	user, err := queries.GetUserByID(ctx, id)
+	if err != nil {
+		return nil, fmt.Errorf("get user by id error: %w", err)
+	}
+	return &user, nil
+}
+
+func (repo *Repo) GetByUsername(ctx context.Context, username string) (*dbgen.User, error) {
+	queries := dbgen.New(database.TxFromContext(ctx))
+	user, err := queries.GetUserByUsername(ctx, username)
+	if err != nil {
+		return nil, fmt.Errorf("get user by username error: %w", err)
+	}
+	return &user, nil
 }

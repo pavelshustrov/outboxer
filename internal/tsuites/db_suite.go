@@ -2,7 +2,12 @@ package tsuites
 
 import (
 	"context"
+	"errors"
 	"fmt"
+
+	"github.com/golang-migrate/migrate/v4"
+	_ "github.com/golang-migrate/migrate/v4/database/postgres"
+	_ "github.com/golang-migrate/migrate/v4/source/file"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/stretchr/testify/require"
@@ -53,4 +58,23 @@ func (suite *DBSuite) PGConnString() string {
 	require.NoError(suite.T(), err)
 
 	return connectionString
+}
+
+const DefaultMigrationsPath = "file://../../../migrations"
+
+// RunMigrations runs all migrations from the default path (migrations/)
+func (suite *DBSuite) RunMigrations() {
+	suite.RunMigrationsFrom(DefaultMigrationsPath)
+}
+
+// RunMigrationsFrom runs all migrations from a custom path
+func (suite *DBSuite) RunMigrationsFrom(migrationsPath string) {
+	m, err := migrate.New(migrationsPath, suite.PGConnString())
+	require.NoError(suite.T(), err)
+	defer m.Close()
+
+	err = m.Up()
+	if err != nil && !errors.Is(err, migrate.ErrNoChange) {
+		require.NoError(suite.T(), err)
+	}
 }
