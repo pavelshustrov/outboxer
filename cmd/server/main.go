@@ -44,6 +44,23 @@ func main() {
 
 	slog.Info("Connected to database")
 
+	// Run migrations
+	const migrationsPath = "file://./migrations"
+	slog.Info("Running database migrations...")
+	if err := database.RunMigrations(migrationsPath, dbURL); err != nil {
+		log.Fatalf("Failed to run migrations: %v", err)
+	}
+
+	// Check migration status
+	version, dirty, err := database.MigrationStatus(migrationsPath, dbURL)
+	if err != nil {
+		slog.Warn("Failed to get migration status", "error", err)
+	} else if dirty {
+		log.Fatalf("Database is in dirty state at version %d - manual intervention required", version)
+	} else {
+		slog.Info("Migrations completed", "version", version)
+	}
+
 	// Initialize repositories
 	transactor := database.NewTransactor(pool)
 	userRepo := users.NewRepo()

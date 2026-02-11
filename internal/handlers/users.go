@@ -3,14 +3,16 @@ package handlers
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 
-	"outboxer/internal/services/users"
+	"outboxer/internal/repositories/users"
+	userservice "outboxer/internal/services/users"
 )
 
 // userService defines the interface for user operations.
 type userService interface {
-	CreateUser(ctx context.Context, username string) (*users.CreateUserResult, error)
+	CreateUser(ctx context.Context, username string) (*userservice.CreateUserResult, error)
 }
 
 // UserHandler handles user-related HTTP requests.
@@ -54,6 +56,10 @@ func (h *UserHandler) CreateUser(w http.ResponseWriter, r *http.Request) {
 	// Create user
 	result, err := h.userService.CreateUser(r.Context(), req.Username)
 	if err != nil {
+		if errors.Is(err, users.ErrUsernameConflict) {
+			respondError(w, http.StatusConflict, "username already exists")
+			return
+		}
 		respondError(w, http.StatusInternalServerError, "failed to create user")
 		return
 	}

@@ -3,8 +3,10 @@ package users
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 
+	"outboxer/internal/repositories/users"
 	"outboxer/internal/services/outbox/jobs/user_created"
 )
 
@@ -54,6 +56,9 @@ func (s *Service) CreateUser(ctx context.Context, username string) (*CreateUserR
 		// Create the user record
 		id, err := s.userRepo.Create(txCtx, username)
 		if err != nil {
+			if errors.Is(err, users.ErrUsernameConflict) {
+				return fmt.Errorf("username already taken: %w", err)
+			}
 			return fmt.Errorf("failed to create user: %w", err)
 		}
 		userID = id

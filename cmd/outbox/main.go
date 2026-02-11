@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"log"
 	"log/slog"
 	"os"
@@ -29,7 +30,7 @@ func run(ctx context.Context) error {
 	// Database connection
 	connString := os.Getenv("DATABASE_URL")
 	if connString == "" {
-		connString = "postgres://postgres:postgres@localhost:5432/outboxer?sslmode=disable"
+		connString = "postgres://username:password@localhost:5432/outboxer?sslmode=disable"
 	}
 
 	pool, err := pgxpool.New(ctx, connString)
@@ -39,6 +40,23 @@ func run(ctx context.Context) error {
 	defer pool.Close()
 
 	slog.Info("connected to database")
+
+	// Run migrations
+	const migrationsPath = "file://./migrations"
+	slog.Info("running database migrations...")
+	if err := database.RunMigrations(migrationsPath, connString); err != nil {
+		return fmt.Errorf("failed to run migrations: %w", err)
+	}
+
+	// Check migration status
+	version, dirty, err := database.MigrationStatus(migrationsPath, connString)
+	if err != nil {
+		slog.Warn("failed to get migration status", "error", err)
+	} else if dirty {
+		return fmt.Errorf("database is in dirty state at version %d", version)
+	} else {
+		slog.Info("migrations completed", "version", version)
+	}
 
 	// Initialize dependencies
 	transactor := database.NewTransactor(pool)
@@ -66,4 +84,3 @@ func run(ctx context.Context) error {
 	// Run service
 	return service.Run(ctx)
 }
-

@@ -4,9 +4,8 @@ services:
   postgres:
     image: postgres:latest
     container_name: postgres
-    restart: unless-stopped
     environment:
-      POSTGRES_USER: user
+      POSTGRES_USER: username
       POSTGRES_PASSWORD: password
       POSTGRES_DB: outboxer
     ports:

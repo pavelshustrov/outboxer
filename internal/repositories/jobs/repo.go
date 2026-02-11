@@ -2,13 +2,21 @@ package jobs
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"outboxer/internal/database"
 	"outboxer/internal/dbgen"
+)
+
+// Package-specific errors
+var (
+	// ErrNoJobsAvailable indicates no jobs are ready for processing.
+	ErrNoJobsAvailable = errors.New("no jobs available")
 )
 
 type Job struct {
@@ -34,6 +42,9 @@ func (repo *Repo) GetNextJob(ctx context.Context, reserveUntil time.Time) (*Job,
 
 	job, err := queries.GetNextJob(ctx, reservedUntil)
 	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, ErrNoJobsAvailable
+		}
 		return nil, fmt.Errorf("get next job error: %w", err)
 	}
 

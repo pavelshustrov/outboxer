@@ -8,7 +8,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/jackc/pgx/v5"
 	"golang.org/x/sync/errgroup"
 
 	"outboxer/internal/repositories/jobs"
@@ -122,7 +121,7 @@ func (s *Service) worker(ctx context.Context, workerID int) error {
 			return nil
 		case <-ticker.C:
 			if err := s.processNextJob(ctx, logger); err != nil {
-				if errors.Is(err, pgx.ErrNoRows) {
+				if errors.Is(err, jobs.ErrNoJobsAvailable) {
 					// No jobs available, continue polling
 					continue
 				}
