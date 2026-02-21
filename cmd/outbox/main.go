@@ -5,20 +5,24 @@ import (
 	"fmt"
 	"log"
 	"log/slog"
-	"os"
 	"os/signal"
 	"syscall"
-	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/joho/godotenv"
 
+	"outboxer/internal/config"
 	"outboxer/internal/database"
 	"outboxer/internal/repositories/jobs"
 	"outboxer/internal/services/outbox"
+	outboxjobs "outboxer/internal/services/outbox/jobs"
+	"outboxer/internal/services/outbox/jobs/user_created"
 )
 
 func main() {
-	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	_ = godotenv.Load()
+
+	ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer cancel()
 
 	if err := run(ctx); err != nil {
@@ -27,29 +31,32 @@ func main() {
 }
 
 func run(ctx context.Context) error {
-	// Database connection
-	connString := os.Getenv("DATABASE_URL")
-	if connString == "" {
-		connString = "postgres://username:password@localhost:5432/outboxer?sslmode=disable"
+	cfg, err := config.Load()
+	if err != nil {
+		return fmt.Errorf("failed to load config: %w", err)
 	}
+	config.SetupLogger(cfg.LogLevel)
 
-	pool, err := pgxpool.New(ctx, connString)
+	pool, err := pgxpool.New(ctx, cfg.DatabaseURL)
 	if err != nil {
 		return err
 	}
 	defer pool.Close()
 
+	if err := pool.Ping(ctx); err != nil {
+		return fmt.Errorf("failed to ping database: %w", err)
+	}
+
 	slog.Info("connected to database")
 
 	// Run migrations
-	const migrationsPath = "file://./migrations"
 	slog.Info("running database migrations...")
-	if err := database.RunMigrations(migrationsPath, connString); err != nil {
+	if err := database.RunMigrations(cfg.MigrationsPath, cfg.DatabaseURL); err != nil {
 		return fmt.Errorf("failed to run migrations: %w", err)
 	}
 
 	// Check migration status
-	version, dirty, err := database.MigrationStatus(migrationsPath, connString)
+	version, dirty, err := database.MigrationStatus(cfg.MigrationsPath, cfg.DatabaseURL)
 	if err != nil {
 		slog.Warn("failed to get migration status", "error", err)
 	} else if dirty {
@@ -64,9 +71,9 @@ func run(ctx context.Context) error {
 
 	// Create outbox service
 	service, err := outbox.NewService(outbox.Options{
-		Workers:    4,
-		IdleTime:   500 * time.Millisecond,
-		ReserveFor: 5 * time.Minute,
+		Workers:    cfg.OutboxWorkers,
+		IdleTime:   cfg.OutboxIdleTime,
+		ReserveFor: cfg.OutboxReserveFor,
 		JobRepo:    jobRepo,
 		Transactor: transactor,
 	})
@@ -75,11 +82,13 @@ func run(ctx context.Context) error {
 	}
 
 	// Register jobs
-	// Example jobs (uncomment to use):
-	// service.MustRegisterJob(&examples.EmailJob{})
-	// service.MustRegisterJob(&examples.NotificationJob{})
+	registry := outboxjobs.NewRegistry()
+	registry.MustRegister(user_created.New())
+	for _, job := range registry.GetAll() {
+		service.MustRegisterJob(job)
+	}
 
-	slog.Info("starting outbox service", "workers", 4)
+	slog.Info("starting outbox service", "workers", cfg.OutboxWorkers)
 
 	// Run service
 	return service.Run(ctx)

@@ -8,30 +8,32 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
-	"time"
 
-	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/joho/godotenv"
+
+	"outboxer/internal/config"
 	"outboxer/internal/database"
 	"outboxer/internal/handlers"
 	"outboxer/internal/repositories/jobs"
 	"outboxer/internal/repositories/users"
-	"outboxer/internal/services/outbox"
-	outboxjobs "outboxer/internal/services/outbox/jobs"
-	"outboxer/internal/services/outbox/jobs/user_created"
 	userservice "outboxer/internal/services/users"
+
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 func main() {
+	_ = godotenv.Load()
+
+	cfg, err := config.Load()
+	if err != nil {
+		log.Fatalf("Failed to load config: %v", err)
+	}
+	config.SetupLogger(cfg.LogLevel)
+
 	ctx := context.Background()
 
-	// Get database URL from environment
-	dbURL := os.Getenv("DATABASE_URL")
-	if dbURL == "" {
-		log.Fatal("DATABASE_URL environment variable is required")
-	}
-
 	// Create database connection pool
-	pool, err := pgxpool.New(ctx, dbURL)
+	pool, err := pgxpool.New(ctx, cfg.DatabaseURL)
 	if err != nil {
 		log.Fatalf("Failed to create connection pool: %v", err)
 	}
@@ -45,14 +47,13 @@ func main() {
 	slog.Info("Connected to database")
 
 	// Run migrations
-	const migrationsPath = "file://./migrations"
 	slog.Info("Running database migrations...")
-	if err := database.RunMigrations(migrationsPath, dbURL); err != nil {
+	if err := database.RunMigrations(cfg.MigrationsPath, cfg.DatabaseURL); err != nil {
 		log.Fatalf("Failed to run migrations: %v", err)
 	}
 
 	// Check migration status
-	version, dirty, err := database.MigrationStatus(migrationsPath, dbURL)
+	version, dirty, err := database.MigrationStatus(cfg.MigrationsPath, cfg.DatabaseURL)
 	if err != nil {
 		slog.Warn("Failed to get migration status", "error", err)
 	} else if dirty {
@@ -66,27 +67,6 @@ func main() {
 	userRepo := users.NewRepo()
 	jobRepo := jobs.NewRepo()
 
-	// Create and populate job registry
-	registry := outboxjobs.NewRegistry()
-	registry.MustRegister(user_created.New())
-
-	// Initialize outbox service
-	outboxService, err := outbox.NewService(outbox.Options{
-		Workers:    4,
-		IdleTime:   500 * time.Millisecond,
-		ReserveFor: 30 * time.Second,
-		JobRepo:    jobRepo,
-		Transactor: transactor,
-	})
-	if err != nil {
-		log.Fatalf("Failed to create outbox service: %v", err)
-	}
-
-	// Register all jobs with outbox service
-	for _, job := range registry.GetAll() {
-		outboxService.MustRegisterJob(job)
-	}
-
 	// Initialize user service
 	userService := userservice.NewService(userRepo, jobRepo, transactor)
 
@@ -98,27 +78,16 @@ func main() {
 	mux.HandleFunc("/users", userHandler.CreateUser)
 	mux.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
-		w.Write([]byte("OK"))
+		_, _ = w.Write([]byte("OK"))
 	})
 
 	// Create HTTP server
 	server := &http.Server{
-		Addr:         ":8080",
+		Addr:         cfg.HTTPPort,
 		Handler:      mux,
-		ReadTimeout:  10 * time.Second,
-		WriteTimeout: 10 * time.Second,
+		ReadTimeout:  cfg.HTTPReadTimeout,
+		WriteTimeout: cfg.HTTPWriteTimeout,
 	}
-
-	// Start outbox service in background
-	outboxCtx, outboxCancel := context.WithCancel(ctx)
-	defer outboxCancel()
-
-	go func() {
-		slog.Info("Starting outbox service")
-		if err := outboxService.Run(outboxCtx); err != nil {
-			slog.Error("Outbox service error", "error", err)
-		}
-	}()
 
 	// Start HTTP server in background
 	go func() {
@@ -136,16 +105,12 @@ func main() {
 	slog.Info("Shutting down server...")
 
 	// Graceful shutdown with timeout
-	shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), 10*time.Second)
+	shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), cfg.ShutdownTimeout)
 	defer shutdownCancel()
 
-	// Shutdown HTTP server
 	if err := server.Shutdown(shutdownCtx); err != nil {
 		slog.Error("Server shutdown error", "error", err)
 	}
-
-	// Stop outbox service
-	outboxCancel()
 
 	slog.Info("Server stopped")
 }
