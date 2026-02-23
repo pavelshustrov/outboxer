@@ -61,7 +61,7 @@ func Load() (*Config, error) {
 		HTTPReadTimeout:  readTimeout,
 		HTTPWriteTimeout: writeTimeout,
 		ShutdownTimeout:  shutdownTimeout,
-		MigrationsPath:   getEnv("MIGRATIONS_PATH", "file://./migrations"),
+		MigrationsPath:   getEnv("MIGRATIONS_PATH", "file://./db/migrations"),
 		OutboxWorkers:    workers,
 		OutboxIdleTime:   idleTime,
 		OutboxReserveFor: reserveFor,

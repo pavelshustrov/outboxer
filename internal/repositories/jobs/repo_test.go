@@ -5,7 +5,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jackc/pgx/v5"
 	"github.com/stretchr/testify/require"
 	"github.com/stretchr/testify/suite"
 
@@ -89,7 +88,7 @@ func (s *JobRepoSuite) TestGetNextJobNoRows() {
 		return err
 	})
 
-	require.ErrorIs(s.T(), err, pgx.ErrNoRows)
+	require.ErrorIs(s.T(), err, jobs.ErrNoJobsAvailable)
 }
 
 func (s *JobRepoSuite) TestDeleteJob() {
@@ -127,7 +126,7 @@ func (s *JobRepoSuite) TestDeleteJob() {
 		_, err := repo.GetNextJob(ctx, reserveUntil)
 		return err
 	})
-	require.ErrorIs(s.T(), err, pgx.ErrNoRows)
+	require.ErrorIs(s.T(), err, jobs.ErrNoJobsAvailable)
 }
 
 func (s *JobRepoSuite) TestCreateFailedJob() {
@@ -171,5 +170,5 @@ func (s *JobRepoSuite) TestReservationLocking() {
 		_, err := repo.GetNextJob(ctx, reserveUntil)
 		return err
 	})
-	require.ErrorIs(s.T(), err, pgx.ErrNoRows)
+	require.ErrorIs(s.T(), err, jobs.ErrNoJobsAvailable)
 }

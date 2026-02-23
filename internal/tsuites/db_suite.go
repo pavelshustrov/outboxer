@@ -60,7 +60,7 @@ func (suite *DBSuite) PGConnString() string {
 	return connectionString
 }
 
-const DefaultMigrationsPath = "file://../../../migrations"
+const DefaultMigrationsPath = "file://../../../db/migrations"
 
 // RunMigrations runs all migrations from the default path (migrations/)
 func (suite *DBSuite) RunMigrations() {
