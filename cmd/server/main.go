@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/joho/godotenv"
 
+	"outboxer/internal/api"
 	"outboxer/internal/config"
 	"outboxer/internal/database"
 	"outboxer/internal/handlers"
@@ -73,12 +74,12 @@ func run(ctx context.Context) error {
 	userService := userservice.NewService(userRepo, jobRepo, transactor)
 
 	// Setup HTTP routes
-	userHandler := handlers.NewUserHandler(userService)
-	healthHandler := handlers.NewHealthHandler()
+	strictServer := handlers.NewServer(userService)
+	strictHandler := api.NewStrictHandler(strictServer, nil)
 
 	mux := http.NewServeMux()
-	mux.HandleFunc("/users", userHandler.CreateUser)
-	mux.HandleFunc("/health", healthHandler.Health)
+	api.HandlerFromMux(strictHandler, mux)
+	mux.HandleFunc("GET /openapi.yaml", handlers.ServeSpec)
 
 	server := &http.Server{
 		Addr:         cfg.HTTPPort,
