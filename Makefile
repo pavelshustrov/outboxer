@@ -2,7 +2,7 @@ BINARY_DIR := bin
 SERVER_BIN := $(BINARY_DIR)/server
 OUTBOX_BIN := $(BINARY_DIR)/outbox
 
-.PHONY: all build build-server build-outbox run-server run-outbox test test-race env lint clean
+.PHONY: all build build-server build-outbox run-server run-outbox test test-race env lint clean docker-server docker-outbox
 
 all: build
 
@@ -30,8 +30,13 @@ env:
 	@test -f .env || (cp .env.example .env && echo "Created .env from .env.example")
 
 lint:
-	go vet ./...
-	@test -z "$$(gofmt -l .)" || (echo "Run: gofmt -w ." && exit 1)
+	golangci-lint run
+
+docker-server:
+	docker build --target server -t outboxer-server .
+
+docker-outbox:
+	docker build --target outbox -t outboxer-outbox .
 
 clean:
 	rm -rf $(BINARY_DIR)

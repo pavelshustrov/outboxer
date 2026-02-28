@@ -2,115 +2,116 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"log"
 	"log/slog"
 	"net/http"
-	"os"
 	"os/signal"
 	"syscall"
 
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/joho/godotenv"
 
 	"outboxer/internal/config"
 	"outboxer/internal/database"
 	"outboxer/internal/handlers"
+	"outboxer/internal/middleware"
 	"outboxer/internal/repositories/jobs"
 	"outboxer/internal/repositories/users"
 	userservice "outboxer/internal/services/users"
-
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 func main() {
 	_ = godotenv.Load()
 
+	ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer cancel()
+
+	if err := run(ctx); err != nil {
+		log.Fatal(err)
+	}
+}
+
+func run(ctx context.Context) error {
 	cfg, err := config.Load()
 	if err != nil {
-		log.Fatalf("Failed to load config: %v", err)
+		return fmt.Errorf("failed to load config: %w", err)
 	}
 	config.SetupLogger(cfg.LogLevel)
 
-	ctx := context.Background()
-
-	// Create database connection pool
 	pool, err := pgxpool.New(ctx, cfg.DatabaseURL)
 	if err != nil {
-		log.Fatalf("Failed to create connection pool: %v", err)
+		return fmt.Errorf("failed to create connection pool: %w", err)
 	}
 	defer pool.Close()
 
-	// Verify database connection
 	if err := pool.Ping(ctx); err != nil {
-		log.Fatalf("Failed to ping database: %v", err)
+		return fmt.Errorf("failed to ping database: %w", err)
 	}
 
-	slog.Info("Connected to database")
+	slog.Info("connected to database")
 
-	// Run migrations
-	slog.Info("Running database migrations...")
+	slog.Info("running database migrations...")
 	if err := database.RunMigrations(cfg.MigrationsPath, cfg.DatabaseURL); err != nil {
-		log.Fatalf("Failed to run migrations: %v", err)
+		return fmt.Errorf("failed to run migrations: %w", err)
 	}
 
-	// Check migration status
 	version, dirty, err := database.MigrationStatus(cfg.MigrationsPath, cfg.DatabaseURL)
 	if err != nil {
-		slog.Warn("Failed to get migration status", "error", err)
+		slog.Warn("failed to get migration status", "error", err)
 	} else if dirty {
-		log.Fatalf("Database is in dirty state at version %d - manual intervention required", version)
+		return fmt.Errorf("database is in dirty state at version %d", version)
 	} else {
-		slog.Info("Migrations completed", "version", version)
+		slog.Info("migrations completed", "version", version)
 	}
 
-	// Initialize repositories
+	// Initialize dependencies
 	transactor := database.NewTransactor(pool)
 	userRepo := users.NewRepo()
 	jobRepo := jobs.NewRepo()
 
-	// Initialize user service
 	userService := userservice.NewService(userRepo, jobRepo, transactor)
 
-	// Initialize HTTP handlers
-	userHandler := handlers.NewUserHandler(userService)
-
 	// Setup HTTP routes
+	userHandler := handlers.NewUserHandler(userService)
+	healthHandler := handlers.NewHealthHandler()
+
 	mux := http.NewServeMux()
 	mux.HandleFunc("/users", userHandler.CreateUser)
-	mux.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write([]byte("OK"))
-	})
+	mux.HandleFunc("/health", healthHandler.Health)
 
-	// Create HTTP server
 	server := &http.Server{
 		Addr:         cfg.HTTPPort,
-		Handler:      mux,
+		Handler:      middleware.Logging(middleware.Recovery(mux)),
 		ReadTimeout:  cfg.HTTPReadTimeout,
 		WriteTimeout: cfg.HTTPWriteTimeout,
 	}
 
 	// Start HTTP server in background
+	errCh := make(chan error, 1)
 	go func() {
-		slog.Info("Starting HTTP server", "addr", server.Addr)
+		slog.Info("starting HTTP server", "addr", server.Addr)
 		if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
-			log.Fatalf("Failed to start server: %v", err)
+			errCh <- fmt.Errorf("HTTP server error: %w", err)
 		}
 	}()
 
-	// Wait for interrupt signal
-	quit := make(chan os.Signal, 1)
-	signal.Notify(quit, os.Interrupt, syscall.SIGTERM)
-	<-quit
+	// Wait for shutdown signal or server error
+	select {
+	case err := <-errCh:
+		return err
+	case <-ctx.Done():
+	}
 
-	slog.Info("Shutting down server...")
+	slog.Info("shutting down server...")
 
-	// Graceful shutdown with timeout
 	shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), cfg.ShutdownTimeout)
 	defer shutdownCancel()
 
 	if err := server.Shutdown(shutdownCtx); err != nil {
-		slog.Error("Server shutdown error", "error", err)
+		return fmt.Errorf("server shutdown error: %w", err)
 	}
 
-	slog.Info("Server stopped")
+	slog.Info("server stopped")
+	return nil
 }

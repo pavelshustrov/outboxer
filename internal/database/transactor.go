@@ -3,6 +3,7 @@ package database
 import (
 	"context"
 	"fmt"
+	"log/slog"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -35,7 +36,7 @@ func (t *Transactor) RunInTx(ctx context.Context, f func(context.Context) error)
 	defer func() {
 		if err != nil {
 			if err := tx.Rollback(ctx); err != nil {
-				fmt.Printf("could not rollback transaction: %v", err)
+				slog.Error("could not rollback transaction", "error", err)
 			}
 		}
 	}()
