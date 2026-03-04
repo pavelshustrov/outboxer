@@ -1,0 +1,242 @@
+{
+  "annotations": { "list": [] },
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 1,
+  "id": null,
+  "links": [],
+  "panels": [
+    {
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 0 },
+      "id": 100,
+      "title": "HTTP",
+      "type": "row"
+    },
+    {
+      "datasource": { "type": "graphite", "uid": "" },
+      "fieldConfig": {
+        "defaults": { "unit": "reqps" },
+        "overrides": []
+      },
+      "gridPos": { "h": 8, "w": 8, "x": 0, "y": 1 },
+      "id": 1,
+      "title": "HTTP Request Rate",
+      "type": "timeseries",
+      "targets": [
+        {
+          "refId": "A",
+          "target": "alias(perSecond(stats.counters.outboxer.http.request.count.*.*.*.count), 'req/s')"
+        }
+      ]
+    },
+    {
+      "datasource": { "type": "graphite", "uid": "" },
+      "fieldConfig": {
+        "defaults": { "unit": "ms" },
+        "overrides": []
+      },
+      "gridPos": { "h": 8, "w": 8, "x": 8, "y": 1 },
+      "id": 2,
+      "title": "HTTP Request Latency (p50/p95/p99)",
+      "type": "timeseries",
+      "targets": [
+        {
+          "refId": "A",
+          "target": "alias(stats.timers.outboxer.http.request.duration.*.*.*.mean, 'p50')"
+        },
+        {
+          "refId": "B",
+          "target": "alias(stats.timers.outboxer.http.request.duration.*.*.*.upper_95, 'p95')"
+        },
+        {
+          "refId": "C",
+          "target": "alias(stats.timers.outboxer.http.request.duration.*.*.*.upper_99, 'p99')"
+        }
+      ]
+    },
+    {
+      "datasource": { "type": "graphite", "uid": "" },
+      "fieldConfig": {
+        "defaults": { "unit": "reqps" },
+        "overrides": []
+      },
+      "gridPos": { "h": 8, "w": 8, "x": 16, "y": 1 },
+      "id": 3,
+      "title": "HTTP Error Rate (4xx/5xx)",
+      "type": "timeseries",
+      "targets": [
+        {
+          "refId": "A",
+          "target": "alias(perSecond(stats.counters.outboxer.http.request.count.*.*.4*.count), '4xx')"
+        },
+        {
+          "refId": "B",
+          "target": "alias(perSecond(stats.counters.outboxer.http.request.count.*.*.5*.count), '5xx')"
+        }
+      ]
+    },
+    {
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 9 },
+      "id": 200,
+      "title": "Outbox",
+      "type": "row"
+    },
+    {
+      "datasource": { "type": "graphite", "uid": "" },
+      "fieldConfig": {
+        "defaults": { "unit": "ops" },
+        "overrides": []
+      },
+      "gridPos": { "h": 8, "w": 8, "x": 0, "y": 10 },
+      "id": 4,
+      "title": "Jobs Processed / sec",
+      "type": "timeseries",
+      "targets": [
+        {
+          "refId": "A",
+          "target": "alias(perSecond(stats.counters.outboxer.outbox.job.processed.*.success.count), 'success')"
+        },
+        {
+          "refId": "B",
+          "target": "alias(perSecond(stats.counters.outboxer.outbox.job.processed.*.error.count), 'error')"
+        }
+      ]
+    },
+    {
+      "datasource": { "type": "graphite", "uid": "" },
+      "fieldConfig": {
+        "defaults": { "unit": "ms" },
+        "overrides": []
+      },
+      "gridPos": { "h": 8, "w": 8, "x": 8, "y": 10 },
+      "id": 5,
+      "title": "Job Duration",
+      "type": "timeseries",
+      "targets": [
+        {
+          "refId": "A",
+          "target": "alias(stats.timers.outboxer.outbox.job.duration.*.mean, 'mean')"
+        },
+        {
+          "refId": "B",
+          "target": "alias(stats.timers.outboxer.outbox.job.duration.*.upper_95, 'p95')"
+        }
+      ]
+    },
+    {
+      "datasource": { "type": "graphite", "uid": "" },
+      "fieldConfig": {
+        "defaults": { "unit": "short" },
+        "overrides": []
+      },
+      "gridPos": { "h": 8, "w": 4, "x": 16, "y": 10 },
+      "id": 6,
+      "title": "Dead-Lettered Jobs",
+      "type": "timeseries",
+      "targets": [
+        {
+          "refId": "A",
+          "target": "alias(perSecond(stats.counters.outboxer.outbox.job.dead_lettered.*.count), 'dead lettered')"
+        }
+      ]
+    },
+    {
+      "datasource": { "type": "graphite", "uid": "" },
+      "fieldConfig": {
+        "defaults": { "unit": "short" },
+        "overrides": []
+      },
+      "gridPos": { "h": 8, "w": 4, "x": 20, "y": 10 },
+      "id": 7,
+      "title": "Retried Jobs",
+      "type": "timeseries",
+      "targets": [
+        {
+          "refId": "A",
+          "target": "alias(perSecond(stats.counters.outboxer.outbox.job.retried.*.count), 'retried')"
+        }
+      ]
+    },
+    {
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 18 },
+      "id": 300,
+      "title": "Business",
+      "type": "row"
+    },
+    {
+      "datasource": { "type": "graphite", "uid": "" },
+      "fieldConfig": {
+        "defaults": { "unit": "ops" },
+        "overrides": []
+      },
+      "gridPos": { "h": 8, "w": 8, "x": 0, "y": 19 },
+      "id": 8,
+      "title": "User Creation Rate",
+      "type": "timeseries",
+      "targets": [
+        {
+          "refId": "A",
+          "target": "alias(perSecond(stats.counters.outboxer.business.operation.count.user_create.success.count), 'success')"
+        },
+        {
+          "refId": "B",
+          "target": "alias(perSecond(stats.counters.outboxer.business.operation.count.user_create.error.count), 'error')"
+        }
+      ]
+    },
+    {
+      "datasource": { "type": "graphite", "uid": "" },
+      "fieldConfig": {
+        "defaults": { "unit": "ms" },
+        "overrides": []
+      },
+      "gridPos": { "h": 8, "w": 8, "x": 8, "y": 19 },
+      "id": 9,
+      "title": "User Creation Duration",
+      "type": "timeseries",
+      "targets": [
+        {
+          "refId": "A",
+          "target": "alias(stats.timers.outboxer.business.operation.duration.user_create.mean, 'mean')"
+        },
+        {
+          "refId": "B",
+          "target": "alias(stats.timers.outboxer.business.operation.duration.user_create.upper_95, 'p95')"
+        }
+      ]
+    },
+    {
+      "datasource": { "type": "graphite", "uid": "" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 8, "w": 8, "x": 16, "y": 19 },
+      "id": 10,
+      "title": "User Creation Success Ratio",
+      "type": "gauge",
+      "targets": [
+        {
+          "refId": "A",
+          "target": "divideSeries(stats.counters.outboxer.business.operation.count.user_create.success.count, sumSeries(stats.counters.outboxer.business.operation.count.user_create.*.count))"
+        }
+      ]
+    }
+  ],
+  "schemaVersion": 39,
+  "tags": ["outboxer"],
+  "templating": { "list": [] },
+  "time": { "from": "now-1h", "to": "now" },
+  "timepicker": {},
+  "timezone": "browser",
+  "title": "Outboxer",
+  "uid": "outboxer-main",
+  "version": 1
+}

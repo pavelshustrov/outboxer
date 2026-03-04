@@ -13,6 +13,7 @@ import (
 
 	"outboxer/internal/config"
 	"outboxer/internal/database"
+	"outboxer/internal/metrics"
 	"outboxer/internal/repositories/jobs"
 	"outboxer/internal/services/outbox"
 	outboxjobs "outboxer/internal/services/outbox/jobs"
@@ -65,9 +66,28 @@ func run(ctx context.Context) error {
 		slog.Info("migrations completed", "version", version)
 	}
 
+	// Initialize metrics
+	var m metrics.Metrics
+	if cfg.StatsdEnabled {
+		m, err = metrics.New(metrics.Options{
+			Address: cfg.StatsdAddress,
+			Prefix:  cfg.StatsdPrefix,
+		})
+		if err != nil {
+			return fmt.Errorf("failed to create metrics client: %w", err)
+		}
+		slog.Info("metrics enabled", "address", cfg.StatsdAddress, "prefix", cfg.StatsdPrefix)
+	} else {
+		m = metrics.NewNoop()
+	}
+	defer m.Close()
+
 	// Initialize dependencies
 	transactor := database.NewTransactor(pool)
 	jobRepo := jobs.NewRepo()
+
+	// Inject metrics into context
+	ctx = metrics.WithMetrics(ctx, m)
 
 	// Create outbox service
 	service, err := outbox.NewService(outbox.Options{

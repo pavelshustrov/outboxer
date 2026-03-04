@@ -16,6 +16,7 @@ import (
 	"outboxer/internal/config"
 	"outboxer/internal/database"
 	"outboxer/internal/handlers"
+	"outboxer/internal/metrics"
 	"outboxer/internal/middleware"
 	"outboxer/internal/repositories/jobs"
 	"outboxer/internal/repositories/users"
@@ -66,6 +67,22 @@ func run(ctx context.Context) error {
 		slog.Info("migrations completed", "version", version)
 	}
 
+	// Initialize metrics
+	var m metrics.Metrics
+	if cfg.StatsdEnabled {
+		m, err = metrics.New(metrics.Options{
+			Address: cfg.StatsdAddress,
+			Prefix:  cfg.StatsdPrefix,
+		})
+		if err != nil {
+			return fmt.Errorf("failed to create metrics client: %w", err)
+		}
+		slog.Info("metrics enabled", "address", cfg.StatsdAddress, "prefix", cfg.StatsdPrefix)
+	} else {
+		m = metrics.NewNoop()
+	}
+	defer m.Close()
+
 	// Initialize dependencies
 	transactor := database.NewTransactor(pool)
 	userRepo := users.NewRepo()
@@ -83,7 +100,7 @@ func run(ctx context.Context) error {
 
 	server := &http.Server{
 		Addr:         cfg.HTTPPort,
-		Handler:      middleware.Logging(middleware.Recovery(mux)),
+		Handler:      middleware.Logging(middleware.MetricsMiddleware(m, middleware.Recovery(mux))),
 		ReadTimeout:  cfg.HTTPReadTimeout,
 		WriteTimeout: cfg.HTTPWriteTimeout,
 	}

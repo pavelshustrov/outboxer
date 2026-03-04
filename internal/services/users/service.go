@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"time"
 
+	"outboxer/internal/metrics"
 	"outboxer/internal/repositories/users"
 	"outboxer/internal/services/outbox/jobs/user_created"
 )
@@ -50,6 +52,8 @@ func NewService(userRepo userRepository, jobRepo jobRepository, transactor trans
 // CreateUser creates a new user and publishes a user_created event.
 // Both operations are performed in a single transaction to ensure atomicity.
 func (s *Service) CreateUser(ctx context.Context, username string) (*CreateUserResult, error) {
+	start := time.Now()
+	tagged := metrics.FromContext(ctx).WithTags("user.create")
 	var userID int64
 
 	err := s.transactor.RunInTx(ctx, func(txCtx context.Context) error {
@@ -81,9 +85,14 @@ func (s *Service) CreateUser(ctx context.Context, username string) (*CreateUserR
 		return nil
 	})
 
+	tagged.Timing("business.operation.duration", time.Since(start))
+
 	if err != nil {
+		tagged.WithTags("error").Increment("business.operation.count")
 		return nil, err
 	}
+
+	tagged.WithTags("success").Increment("business.operation.count")
 
 	return &CreateUserResult{
 		UserID:   userID,

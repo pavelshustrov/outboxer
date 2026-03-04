@@ -64,6 +64,12 @@ go generate ./internal/api/...
 
 # Run all tests
 go test ./...
+
+# Start Graphite + Grafana monitoring stack
+make monitoring
+
+# Stop monitoring stack
+make monitoring-down
 ```
 
 ---
@@ -87,6 +93,9 @@ Both binaries call `godotenv.Load()` (silent if `.env` absent) then `config.Load
 | `OUTBOX_IDLE_TIME` | `500ms` | outbox |
 | `OUTBOX_RESERVE_FOR` | `5m` | outbox |
 | `LOG_LEVEL` | `info` | both |
+| `STATSD_ENABLED` | `false` | both |
+| `STATSD_ADDRESS` | `localhost:8125` | both |
+| `STATSD_PREFIX` | `outboxer` | both |
 | `DB_USER` | `username` | docker-compose only |
 | `DB_PASSWORD` | `password` | docker-compose only |
 | `DB_NAME` | `outboxer` | docker-compose only |
@@ -122,6 +131,8 @@ internal/
   api/
     generate.go           go:generate directive for oapi-codegen
     api.gen.go            Generated OpenAPI server — DO NOT EDIT BY HAND
+  metrics/
+    metrics.go            Metrics interface, StatsD impl, noop, context helpers
   handlers/
     server.go             StrictServerInterface implementation
   dbgen/                  Generated SQL — DO NOT EDIT BY HAND
@@ -129,6 +140,10 @@ api/
   openapi.yaml            OpenAPI 3.0 specification (source of truth for HTTP API)
   oapi-codegen.yaml       Code generation config
 migrations/               SQL migration files (golang-migrate format)
+monitoring/
+  grafana/
+    provisioning/         Grafana datasource + dashboard provider configs
+    dashboards/           Pre-built Grafana dashboard JSON
 ```
 
 ---
@@ -286,6 +301,65 @@ The server implements `api.StrictServerInterface` — handlers return typed resp
 - Unit tests use `testify/mock` for interface mocks
 - Always run with race detector in CI: `make test-race`
 - Test files live alongside the code they test (`foo_test.go` next to `foo.go`)
+
+---
+
+## Metrics
+
+The `Metrics` interface is defined in `internal/metrics/metrics.go`. It wraps StatsD
+(`gopkg.in/alexcesaro/statsd.v2`) behind an abstraction with a no-op fallback.
+
+### Context Pattern
+
+Metrics follow the same context pattern as transactions. The `Metrics` instance is injected
+into context at the entry point and extracted by services via `metrics.FromContext(ctx)`.
+
+```go
+// In main / middleware — inject metrics into context
+ctx = metrics.WithMetrics(ctx, m)
+
+// In services — extract from context (returns noop if absent)
+m := metrics.FromContext(ctx)
+m.Increment("some.metric")
+```
+
+For HTTP requests, `middleware.MetricsMiddleware` injects metrics into the request context
+and records HTTP request count/duration automatically.
+
+For the outbox worker, metrics are injected into context in `cmd/outbox/main.go` before
+calling `service.Run(ctx)`.
+
+### Metric Naming Convention
+
+Format: `<prefix>.<category>.<metric>.<tag1>.<tag2>`
+
+Tags are encoded as Graphite-compatible dot-separated path suffixes using `WithTags()`:
+```go
+m.WithTags("GET", "/users", "200").Increment("http.request.count")
+// → outboxer.http.request.count.GET.users.200
+```
+
+### Rules
+
+- **All business scenarios and service operations must be covered with metrics**
+- No metrics in repositories — they are pure data access
+- Services extract metrics from context, never accept them as constructor parameters
+- Always use `metrics.FromContext(ctx)` — it returns a safe noop if no metrics are configured
+
+### Adding Metrics to a New Service
+
+1. Call `metrics.FromContext(ctx)` at the start of the method
+2. Use `WithTags()` to add relevant dimensions (operation name, status, etc.)
+3. Emit `Increment` for counts, `Timing` for durations
+4. No constructor changes needed — context carries the metrics
+
+### Local Monitoring
+
+```bash
+make monitoring           # Start Graphite + Grafana containers
+# Open Grafana at http://localhost:3000 (admin/admin)
+make monitoring-down      # Stop monitoring containers
+```
 
 ---
 

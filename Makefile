@@ -2,7 +2,7 @@ BINARY_DIR := bin
 SERVER_BIN := $(BINARY_DIR)/server
 OUTBOX_BIN := $(BINARY_DIR)/outbox
 
-.PHONY: all build build-server build-outbox run-server run-outbox test test-race test-e2e env lint clean docker-server docker-outbox generate
+.PHONY: all build build-server build-outbox run-server run-outbox test test-race test-e2e env lint clean docker-server docker-outbox generate monitoring monitoring-down
 
 all: build
 
@@ -44,6 +44,12 @@ docker-outbox:
 generate:
 	go generate ./...
 	sqlc generate
+
+monitoring:
+	docker compose up -d graphite grafana
+
+monitoring-down:
+	docker compose down graphite grafana
 
 clean:
 	rm -rf $(BINARY_DIR)

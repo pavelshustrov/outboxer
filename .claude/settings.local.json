@@ -22,7 +22,9 @@
       "Bash(go vet:*)",
       "Bash(gofmt:*)",
       "WebFetch(domain:github.com)",
-      "Bash(go:*)"
+      "Bash(go:*)",
+      "WebSearch",
+      "mcp__serena__replace_symbol_body"
     ]
   }
 }

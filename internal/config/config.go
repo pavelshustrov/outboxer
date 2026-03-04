@@ -20,6 +20,9 @@ type Config struct {
 	OutboxIdleTime   time.Duration
 	OutboxReserveFor time.Duration
 	LogLevel         string
+	StatsdEnabled    bool
+	StatsdAddress    string
+	StatsdPrefix     string
 }
 
 // Load reads configuration from environment variables, applying defaults where
@@ -66,6 +69,9 @@ func Load() (*Config, error) {
 		OutboxIdleTime:   idleTime,
 		OutboxReserveFor: reserveFor,
 		LogLevel:         getEnv("LOG_LEVEL", "info"),
+		StatsdEnabled:    getEnv("STATSD_ENABLED", "false") == "true",
+		StatsdAddress:    getEnv("STATSD_ADDRESS", "localhost:8125"),
+		StatsdPrefix:     getEnv("STATSD_PREFIX", "outboxer"),
 	}, nil
 }
 
