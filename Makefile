@@ -2,7 +2,7 @@ BINARY_DIR := bin
 SERVER_BIN := $(BINARY_DIR)/server
 OUTBOX_BIN := $(BINARY_DIR)/outbox
 
-.PHONY: all build build-server build-outbox run-server run-outbox test test-race env lint clean docker-server docker-outbox generate
+.PHONY: all build build-server build-outbox run-server run-outbox test test-race test-e2e env lint clean docker-server docker-outbox generate
 
 all: build
 
@@ -25,6 +25,9 @@ test:
 
 test-race:
 	go test -race ./...
+
+test-e2e:
+	go test -v ./internal/e2e/...
 
 env:
 	@test -f .env || (cp .env.example .env && echo "Created .env from .env.example")

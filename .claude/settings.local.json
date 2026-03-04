@@ -16,7 +16,13 @@
       "mcp__serena__list_memories",
       "mcp__serena__find_symbol",
       "Bash(cd:*)",
-      "Bash(head:*)"
+      "Bash(head:*)",
+      "Bash(xargs grep:*)",
+      "mcp__serena__find_file",
+      "Bash(go vet:*)",
+      "Bash(gofmt:*)",
+      "WebFetch(domain:github.com)",
+      "Bash(go:*)"
     ]
   }
 }
