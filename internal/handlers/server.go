@@ -7,6 +7,7 @@ import (
 	"net/http"
 
 	"outboxer/internal/api"
+	"outboxer/internal/metrics"
 	"outboxer/internal/repositories/users"
 	userservice "outboxer/internal/services/users"
 )
@@ -33,6 +34,8 @@ func (s *Server) CreateUser(ctx context.Context, request api.CreateUserRequestOb
 	if request.Body.Username == "" {
 		return api.CreateUser400JSONResponse{Error: "username is required"}, nil
 	}
+
+	ctx = metrics.WithMetrics(ctx, metrics.FromContext(ctx).WithTags("user.create"))
 
 	result, err := s.userService.CreateUser(ctx, request.Body.Username)
 	if err != nil {

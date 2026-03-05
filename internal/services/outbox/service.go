@@ -175,14 +175,14 @@ func (s *Service) processNextJob(ctx context.Context, logger *slog.Logger) error
 	err = handler.Handle(jobCtx, job.Payload)
 	duration := time.Since(start)
 
+	ctx = metrics.WithMetrics(ctx, metrics.FromContext(ctx).WithTags(job.Name))
 	m := metrics.FromContext(ctx)
-	tagged := m.WithTags(job.Name)
-	tagged.Timing("outbox.job.duration", duration)
+	m.Timing("outbox.job.duration", duration)
 
 	if err == nil {
 		// Success - delete job
 		logger.Info("job completed successfully")
-		tagged.WithTags("success").Increment("outbox.job.processed")
+		m.WithTags("success").Increment("outbox.job.processed")
 		return s.transactor.RunInTx(ctx, func(txCtx context.Context) error {
 			return s.jobRepo.DeleteJob(txCtx, job.ID)
 		})
@@ -190,17 +190,17 @@ func (s *Service) processNextJob(ctx context.Context, logger *slog.Logger) error
 
 	// Handle error
 	logger.Error("job execution failed", "error", err)
-	tagged.WithTags("error").Increment("outbox.job.processed")
+	m.WithTags("error").Increment("outbox.job.processed")
 
 	if job.Attempts >= int32(handler.MaxAttempts()) {
 		logger.Warn("job exceeded max attempts, moving to failed jobs")
-		tagged.Increment("outbox.job.dead_lettered")
+		m.Increment("outbox.job.dead_lettered")
 		return s.moveToFailedJobs(ctx, job, err.Error())
 	}
 
 	// Job will be retried automatically when reservation expires
 	logger.Info("job will be retried")
-	tagged.Increment("outbox.job.retried")
+	m.Increment("outbox.job.retried")
 	return nil
 }
 

@@ -53,7 +53,7 @@ func NewService(userRepo userRepository, jobRepo jobRepository, transactor trans
 // Both operations are performed in a single transaction to ensure atomicity.
 func (s *Service) CreateUser(ctx context.Context, username string) (*CreateUserResult, error) {
 	start := time.Now()
-	tagged := metrics.FromContext(ctx).WithTags("user.create")
+	m := metrics.FromContext(ctx)
 	var userID int64
 
 	err := s.transactor.RunInTx(ctx, func(txCtx context.Context) error {
@@ -85,14 +85,14 @@ func (s *Service) CreateUser(ctx context.Context, username string) (*CreateUserR
 		return nil
 	})
 
-	tagged.Timing("business.operation.duration", time.Since(start))
+	m.Timing("business.operation.duration", time.Since(start))
 
 	if err != nil {
-		tagged.WithTags("error").Increment("business.operation.count")
+		m.WithTags("error").Increment("business.operation.count")
 		return nil, err
 	}
 
-	tagged.WithTags("success").Increment("business.operation.count")
+	m.WithTags("success").Increment("business.operation.count")
 
 	return &CreateUserResult{
 		UserID:   userID,
