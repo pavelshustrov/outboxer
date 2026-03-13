@@ -2,9 +2,9 @@ package database_test
 
 import (
 	"context"
+	"github.com/pavelshustrov/outboxer/internal/tsuites"
 	"github.com/stretchr/testify/require"
 	"github.com/stretchr/testify/suite"
-	"outboxer/internal/tsuites"
 	"testing"
 )
 

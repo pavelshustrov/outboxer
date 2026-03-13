@@ -3,7 +3,7 @@ package jobs
 import (
 	"fmt"
 
-	"outboxer/internal/services/outbox"
+	"github.com/pavelshustrov/outboxer/internal/services/outbox"
 )
 
 // Registry maintains a mapping of job names to job handlers.

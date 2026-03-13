@@ -3,7 +3,7 @@ package dbgen_test
 import (
 	"testing"
 
-	"outboxer/internal/dbgen"
+	"github.com/pavelshustrov/outboxer/internal/dbgen"
 )
 
 // TestGeneratedTypes verifies that sqlc generated the expected types

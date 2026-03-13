@@ -12,10 +12,10 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
-	"outboxer/internal/api"
-	"outboxer/internal/handlers"
-	"outboxer/internal/repositories/users"
-	userservice "outboxer/internal/services/users"
+	"github.com/pavelshustrov/outboxer/internal/api"
+	"github.com/pavelshustrov/outboxer/internal/handlers"
+	"github.com/pavelshustrov/outboxer/internal/repositories/users"
+	userservice "github.com/pavelshustrov/outboxer/internal/services/users"
 )
 
 type mockUserService struct {

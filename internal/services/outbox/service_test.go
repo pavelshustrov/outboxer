@@ -10,8 +10,8 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
-	"outboxer/internal/repositories/jobs"
-	"outboxer/internal/services/outbox"
+	"github.com/pavelshustrov/outboxer/internal/repositories/jobs"
+	"github.com/pavelshustrov/outboxer/internal/services/outbox"
 )
 
 // Mock job repository

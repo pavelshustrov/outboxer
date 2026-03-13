@@ -11,13 +11,13 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/joho/godotenv"
 
-	"outboxer/internal/config"
-	"outboxer/internal/database"
-	"outboxer/internal/metrics"
-	"outboxer/internal/repositories/jobs"
-	"outboxer/internal/services/outbox"
-	outboxjobs "outboxer/internal/services/outbox/jobs"
-	"outboxer/internal/services/outbox/jobs/user_created"
+	"github.com/pavelshustrov/outboxer/internal/config"
+	"github.com/pavelshustrov/outboxer/internal/database"
+	"github.com/pavelshustrov/outboxer/internal/metrics"
+	"github.com/pavelshustrov/outboxer/internal/repositories/jobs"
+	"github.com/pavelshustrov/outboxer/internal/services/outbox"
+	outboxjobs "github.com/pavelshustrov/outboxer/internal/services/outbox/jobs"
+	"github.com/pavelshustrov/outboxer/internal/services/outbox/jobs/user_created"
 )
 
 func main() {

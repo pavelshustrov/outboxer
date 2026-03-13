@@ -9,13 +9,13 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
-	"outboxer/internal/database"
-	"outboxer/internal/e2e"
-	"outboxer/internal/repositories/jobs"
-	"outboxer/internal/repositories/users"
-	"outboxer/internal/services/outbox"
-	"outboxer/internal/services/outbox/jobs/user_created"
-	userservice "outboxer/internal/services/users"
+	"github.com/pavelshustrov/outboxer/internal/database"
+	"github.com/pavelshustrov/outboxer/internal/e2e"
+	"github.com/pavelshustrov/outboxer/internal/repositories/jobs"
+	"github.com/pavelshustrov/outboxer/internal/repositories/users"
+	"github.com/pavelshustrov/outboxer/internal/services/outbox"
+	"github.com/pavelshustrov/outboxer/internal/services/outbox/jobs/user_created"
+	userservice "github.com/pavelshustrov/outboxer/internal/services/users"
 )
 
 var _ = Describe("End-to-end user creation and event processing", func() {

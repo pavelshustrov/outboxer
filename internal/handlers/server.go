@@ -6,10 +6,10 @@ import (
 	"errors"
 	"net/http"
 
-	"outboxer/internal/api"
-	"outboxer/internal/metrics"
-	"outboxer/internal/repositories/users"
-	userservice "outboxer/internal/services/users"
+	"github.com/pavelshustrov/outboxer/internal/api"
+	"github.com/pavelshustrov/outboxer/internal/metrics"
+	"github.com/pavelshustrov/outboxer/internal/repositories/users"
+	userservice "github.com/pavelshustrov/outboxer/internal/services/users"
 )
 
 // userService defines the interface for user operations.

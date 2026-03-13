@@ -8,11 +8,11 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
-	"outboxer/internal/database"
-	"outboxer/internal/e2e"
-	"outboxer/internal/repositories/jobs"
-	"outboxer/internal/repositories/users"
-	userservice "outboxer/internal/services/users"
+	"github.com/pavelshustrov/outboxer/internal/database"
+	"github.com/pavelshustrov/outboxer/internal/e2e"
+	"github.com/pavelshustrov/outboxer/internal/repositories/jobs"
+	"github.com/pavelshustrov/outboxer/internal/repositories/users"
+	userservice "github.com/pavelshustrov/outboxer/internal/services/users"
 )
 
 var _ = Describe("Creating a user", func() {

@@ -9,8 +9,8 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
-	"outboxer/internal/database"
-	"outboxer/internal/dbgen"
+	"github.com/pavelshustrov/outboxer/internal/database"
+	"github.com/pavelshustrov/outboxer/internal/dbgen"
 )
 
 // Package-specific errors

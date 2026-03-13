@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"time"
 
-	"outboxer/internal/metrics"
+	"github.com/pavelshustrov/outboxer/internal/metrics"
 )
 
 // MetricsMiddleware injects the Metrics instance into the request context

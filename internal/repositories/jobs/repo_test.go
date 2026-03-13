@@ -8,9 +8,9 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/stretchr/testify/suite"
 
-	"outboxer/internal/database"
-	"outboxer/internal/repositories/jobs"
-	"outboxer/internal/tsuites"
+	"github.com/pavelshustrov/outboxer/internal/database"
+	"github.com/pavelshustrov/outboxer/internal/repositories/jobs"
+	"github.com/pavelshustrov/outboxer/internal/tsuites"
 )
 
 type JobRepoSuite struct {

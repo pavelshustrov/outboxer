@@ -1,4 +1,4 @@
-module outboxer
+module github.com/pavelshustrov/outboxer
 
 go 1.24.0
 

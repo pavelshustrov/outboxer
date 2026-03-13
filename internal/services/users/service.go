@@ -7,9 +7,9 @@ import (
 	"fmt"
 	"time"
 
-	"outboxer/internal/metrics"
-	"outboxer/internal/repositories/users"
-	"outboxer/internal/services/outbox/jobs/user_created"
+	"github.com/pavelshustrov/outboxer/internal/metrics"
+	"github.com/pavelshustrov/outboxer/internal/repositories/users"
+	"github.com/pavelshustrov/outboxer/internal/services/outbox/jobs/user_created"
 )
 
 // userRepository defines the interface for user data operations.

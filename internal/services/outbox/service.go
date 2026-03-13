@@ -10,8 +10,8 @@ import (
 
 	"golang.org/x/sync/errgroup"
 
-	"outboxer/internal/metrics"
-	"outboxer/internal/repositories/jobs"
+	"github.com/pavelshustrov/outboxer/internal/metrics"
+	"github.com/pavelshustrov/outboxer/internal/repositories/jobs"
 )
 
 type jobsRepository interface {
@@ -113,24 +113,20 @@ func (s *Service) worker(ctx context.Context, workerID int) error {
 	logger.Info("worker started")
 	defer logger.Info("worker stopped")
 
-	ticker := time.NewTicker(s.idleTime)
-	defer ticker.Stop()
-
 	m := metrics.FromContext(ctx)
 
 	for {
-		select {
-		case <-ctx.Done():
-			return nil
-		case <-ticker.C:
-			m.Increment("outbox.poll.count")
-			if err := s.processNextJob(ctx, logger); err != nil {
-				if errors.Is(err, jobs.ErrNoJobsAvailable) {
-					// No jobs available, continue polling
-					continue
+		m.Increment("outbox.poll.count")
+		if err := s.processNextJob(ctx, logger); err != nil {
+			if errors.Is(err, jobs.ErrNoJobsAvailable) || ctx.Err() != nil {
+				select {
+				case <-time.After(s.idleTime):
+				case <-ctx.Done():
+					return nil
 				}
-				logger.Error("error processing job", "error", err)
+				continue
 			}
+			logger.Error("error processing job", "error", err)
 		}
 	}
 }

@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 
-	"outboxer/internal/services/outbox"
+	"github.com/pavelshustrov/outboxer/internal/services/outbox"
 )
 
 const JobName = "user_created"

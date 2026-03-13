@@ -9,8 +9,8 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
-	"outboxer/internal/repositories/users"
-	userservice "outboxer/internal/services/users"
+	"github.com/pavelshustrov/outboxer/internal/repositories/users"
+	userservice "github.com/pavelshustrov/outboxer/internal/services/users"
 )
 
 // Mock user repository
